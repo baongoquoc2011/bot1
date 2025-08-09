@@ -8,7 +8,13 @@ module.exports = function ({ api, models }) {
 
     const handlers = ['handleRefresh', 'handleCreateDatabase', 'handleEvent', 'handleReaction', 'handleCommandEvent', 'handleCommand', 'handleCommandNoprefix', 'handleReply', 'handleUnsend','handleSendEvent'
     ].reduce((acc, name) => {
-        acc[name] = require(`./handle/${name}`)({ api, Threads, Users, Currencies });
+        try {
+            acc[name] = require(`./handle/${name}`)({ api, Threads, Users, Currencies });
+        } catch (error) {
+            console.error(`Error loading handler ${name}:`, error);
+            // Tạo handler dummy để tránh lỗi
+            acc[name] = () => {};
+        }
         return acc;
     }, {});
 

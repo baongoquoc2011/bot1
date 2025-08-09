@@ -14,15 +14,19 @@ module.exports.config = {
 
 const stream_url = async function (url) {
     try {
-        const response = await axios.get(url, { timeout: 10000 });
+        const response = await axios.get(url, { 
+            timeout: 10000,
+            responseType: 'stream'
+        });
         return response.data;
     } catch (error) {
         if (error.response && error.response.status === 429) {
             console.log('Rate limit hit, waiting before retry...');
-            await new Promise(resolve => setTimeout(resolve, 5000));
+            await new Promise(resolve => setTimeout(resolve, 10000));
             throw new Error('Rate limit exceeded, please try again later');
         }
-        throw error;
+        console.error('Stream URL error:', error.message);
+        return null;
     }
 };
 global.anime = [];
@@ -56,9 +60,18 @@ module.exports.onLoad = async function (api) {
 };
 
 const upload = async (url, api) => {
-    const form = { upload_1024: await stream_url(url) };
-    return api.postFormData('https://upload.facebook.com/ajax/mercury/upload.php', form)
-        .then(res => Object.entries(JSON.parse(res.body.replace('for (;;);', '')).payload?.metadata?.[0] || {})[0]);
+    try {
+        const streamData = await stream_url(url);
+        if (!streamData) return null;
+        
+        const form = { upload_1024: streamData };
+        const res = await api.postFormData('https://upload.facebook.com/ajax/mercury/upload.php', form);
+        const parsed = JSON.parse(res.body.replace('for (;;);', ''));
+        return Object.entries(parsed.payload?.metadata?.[0] || {})[0] || null;
+    } catch (error) {
+        console.error('Upload error:', error.message);
+        return null;
+    }
 };
 
 module.exports.run = async function (o) {
