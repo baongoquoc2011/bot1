@@ -13,7 +13,17 @@ module.exports.config = {
 };
 
 const stream_url = async function (url) {
-    return axios({ url: url, responseType: 'stream' }).then(response => response.data);
+    try {
+        const response = await axios.get(url, { timeout: 10000 });
+        return response.data;
+    } catch (error) {
+        if (error.response && error.response.status === 429) {
+            console.log('Rate limit hit, waiting before retry...');
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            throw new Error('Rate limit exceeded, please try again later');
+        }
+        throw error;
+    }
 };
 global.anime = [];
 global.girl = [];

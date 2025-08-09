@@ -165,7 +165,11 @@ function onBot({ models }) {
                 api.listenMqtt(handleMqttEvents);
             }
             if (message && !['presence', 'typ', 'read_receipt'].includes(message.type)) {
-                handleEvent(message);
+                try {
+                    handleEvent(message);
+                } catch (handleError) {
+                    console.error('Error handling message:', handleError);
+                }vent(message);
             }
         }
 
