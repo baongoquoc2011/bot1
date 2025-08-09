@@ -234,26 +234,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
                 return api.sendMessage(global.getText("handleCommand", "permssionNotEnough", command.config.name, quyenhan), event.threadID, event.messageID);
 
             }
-            // Rate limiting mới
-            const logger = require('../../utils/logger');
-
-            // Kiểm tra global limit
-            const globalCheck = rateLimiter.checkGlobalLimit();
-            if (!globalCheck.allowed) {
-                return api.sendMessage(`⚠️ ${globalCheck.reason}`, threadID, messageID);
-            }
-
-            // Kiểm tra user limit
-            const userCheck = rateLimiter.checkUserLimit(senderID);
-            if (!userCheck.allowed) {
-                return api.sendMessage(`🚫 ${userCheck.reason}`, threadID, messageID);
-            }
-
-            // Kiểm tra command limit
-            const commandCheck = rateLimiter.checkCommandLimit(senderID, command.config.name);
-            if (!commandCheck.allowed) {
-                return api.sendMessage(`⏰ ${commandCheck.reason}`, threadID, messageID);
-            }
+            // Rate limiting đã được kiểm tra ở đầu function
 
             // Legacy cooldown system (giữ lại cho tương thích)
             let slow = {};
@@ -308,8 +289,8 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
                 healthMonitor.recordError('normal');
 
                 // Send user-friendly error message
-                api.sendMessage(
-                    `❌ Đã xảy ra lỗi khi thực thi lệnh.\n🔧 Lỗi đã được ghi lại và sẽ được khắc phục sớm.\n📝 ID lỗi: ${Date.now().toString(36)}`,
+                return api.sendMessage(
+                    `❌ Lỗi: ${error.message || 'Unknown error'}`,
                     threadID,
                     messageID
                 );
@@ -318,28 +299,19 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
             // Record successful execution
             const executionTime = Date.now() - startTime;
             healthMonitor.recordCommand(true, executionTime);
-            logger.logger.performance(command?.config?.name || 'unknown', executionTime, senderID);
         } catch (error) {
             const executionTime = Date.now() - startTime;
-
-            // Log error với context
-            logger.error(`Command execution failed: ${command?.config?.name || 'unknown'}`, 'COMMAND', error);
 
             // Record metrics
             healthMonitor.recordCommand(false, executionTime);
             healthMonitor.recordError('normal');
 
             // Send user-friendly error message
-            api.sendMessage(
-                `❌ Đã xảy ra lỗi khi thực thi lệnh.\n🔧 Lỗi đã được ghi lại và sẽ được khắc phục sớm.\n📝 ID lỗi: ${Date.now().toString(36)}`,
+            return api.sendMessage(
+                `❌ Lỗi hệ thống: ${error.message || 'Unknown error'}`,
                 threadID,
                 messageID
             );
         }
-
-        // Record successful execution
-        const executionTime = Date.now() - startTime;
-        healthMonitor.recordCommand(true, executionTime);
-        logger.performance(command?.config?.name || 'unknown', executionTime, senderID);
     }
 }
