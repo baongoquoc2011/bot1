@@ -1,9 +1,10 @@
+
 {
     "language": "vi",
     "notiGroup": true,
     "MAINTENANCE": false,
     "allowInbox": false,
-    "BOTNAME": " 💢 ",
+    "BOTNAME": "🌟 PROFESSIONAL BOT 5⭐",
     "AMDIN_NAME": "Lương Trường Khôi",
     "keyRent": "Lunar",
     "FACEBOOK_ADMIN": "",
@@ -25,7 +26,11 @@
             "./modules/commands/Admin/cache",
             "./modules/commands/Coin/cache",
             "./modules/commands/Game/cache",
-            "./modules/commands/Nhóm/cache"
+            "./modules/commands/Nhóm/cache",
+            "./modules/commands/Tìm kiếm/cache",
+            "./modules/commands/Ảnh/cache",
+            "./logs",
+            "./temp"
         ],
         "AllowFileExtension": [
             ".png",
@@ -35,15 +40,21 @@
             ".mp3",
             ".m4a",
             ".ttf",
-            ".gif"
+            ".gif",
+            ".log",
+            ".tmp",
+            ".cache"
         ]
     },
-	"FCAOption": {
+    "FCAOption": {
         "forceLogin": true,
         "listenEvents": true,
         "pauseLog": true,
         "logLevel": "error",
         "selfListen": false,
+        "online": true,
+        "autoMarkDelivery": true,
+        "autoMarkRead": false,
         "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.1 Mobile/15E148 Safari/604.1"
     },
     "version": "5.0.0",
@@ -54,5 +65,30 @@
     },
     "APPSTATEPATH": "./appstate.json",
     "AUTO_RESTART": true,
-    "LOG_LEVEL": "info"
+    "LOG_LEVEL": "info",
+    "PROFESSIONAL_FEATURES": {
+        "enableRateLimiting": true,
+        "enableHealthMonitoring": true,
+        "enableAutoBackup": true,
+        "enableMemoryOptimization": true,
+        "enablePerformanceLogging": true,
+        "enableSecurityChecks": true
+    },
+    "RATE_LIMITS": {
+        "userCommands": 10,
+        "threadCommands": 50,
+        "globalCommands": 1000,
+        "cooldownSeconds": 3
+    },
+    "MEMORY_MANAGEMENT": {
+        "maxHeapSize": 450,
+        "cleanupInterval": 600,
+        "forceCleanupThreshold": 400
+    },
+    "BACKUP_SETTINGS": {
+        "enabled": true,
+        "interval": "daily",
+        "maxBackups": 30,
+        "backupTime": "03:00"
+    }
 }

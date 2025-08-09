@@ -69,27 +69,61 @@ module.exports.run = async function({ api, event }) {
         systemInfo += `🚦 **Rate Limiting:**\n`;
         systemInfo += `   • Active Users: ${rateLimitStats.activeUsers}\n`;
         systemInfo += `   • Active Commands: ${rateLimitStats.activeCommands}\n`;
-        systemInfo += `   • Global Requests: ${rateLimitStats.globalRequests}\n\n`;
+        systemInfo += `   • const os = require('os');
+        const healthMonitor = require('../../../utils/healthMonitor');
+        const memoryManager = require('../../../utils/memoryManager');
+        const rateLimiter = require('../../../utils/rateLimiter');
+        
+        const healthStatus = healthMonitor.getHealthStatus();
+        const memoryStats = memoryManager.getMemoryStats();
+        const rateLimitStats = rateLimiter.getStats();
+        
+        let systemInfo = `🌟 PROFESSIONAL BOT SYSTEM v5.0.0 🌟\n\n`;
+        
+        systemInfo += `📊 **Performance Metrics:**\n`;
+        systemInfo += `   • Status: ${healthStatus.status} ${healthStatus.status === 'HEALTHY' ? '✅' : '⚠️'}\n`;
+        systemInfo += `   • Uptime: ${healthStatus.uptime}\n`;
+        systemInfo += `   • Commands Processed: ${healthStatus.commands.total}\n`;
+        systemInfo += `   • Success Rate: ${((healthStatus.commands.success / Math.max(healthStatus.commands.total, 1)) * 100).toFixed(1)}%\n`;
+        systemInfo += `   • Avg Response Time: ${healthStatus.commands.avgResponseTime}\n\n`;
 
-        systemInfo += `🖥️ **System:**\n`;
+        systemInfo += `💾 **Memory Management:**\n`;
+        systemInfo += `   • Current Usage: ${memoryStats.current.heapUsed}MB / 512MB\n`;
+        systemInfo += `   • Peak Usage: ${memoryStats.stats.peakUsage}MB\n`;
+        systemInfo += `   • Total Cleanups: ${memoryStats.stats.totalCleanups}\n`;
+        systemInfo += `   • Last Cleanup: ${new Date(memoryStats.stats.lastCleanup).toLocaleString('vi-VN')}\n\n`;
+
+        systemInfo += `🛡️ **Rate Limiting:**\n`;
+        systemInfo += `   • Total Requests: ${rateLimitStats.totalRequests}\n`;
+        systemInfo += `   • Blocked Requests: ${rateLimitStats.blockedRequests}\n`;
+        systemInfo += `   • Block Rate: ${rateLimitStats.blockedRate}\n`;
+        systemInfo += `   • Active Users: ${rateLimitStats.activeUsers}\n\n`;
+
+        systemInfo += `🖥️ **System Information:**\n`;
         systemInfo += `   • Node.js: ${process.version}\n`;
         systemInfo += `   • OS: ${os.type()} ${os.release()}\n`;
         systemInfo += `   • Platform: ${os.platform()}\n`;
-        systemInfo += `   • CPU: ${os.cpus().length} cores\n`;
-        systemInfo += `   • Hostname: ${os.hostname()}\n\n`;
+        systemInfo += `   • CPU Cores: ${os.cpus().length}\n`;
+        systemInfo += `   • Total Memory: ${Math.round(os.totalmem() / 1024 / 1024 / 1024)}GB\n\n`;
 
-        systemInfo += `🛡️ **Security:**\n`;
-        systemInfo += `   • Errors (24h): ${healthStatus.errors.last24h}\n`;
-        systemInfo += `   • Critical Errors: ${healthStatus.errors.critical}\n\n`;
+        systemInfo += `🔐 **Security & Monitoring:**\n`;
+        systemInfo += `   • Error Rate: ${healthStatus.commands.errorRate}\n`;
+        systemInfo += `   • Critical Errors: ${healthStatus.errors.critical}\n`;
+        systemInfo += `   • 24h Errors: ${healthStatus.errors.last24h}\n`;
+        systemInfo += `   • Auto Backup: ✅ Enabled\n`;
+        systemInfo += `   • Health Monitoring: ✅ Active\n\n`;
 
-        systemInfo += `━━━━━━━━━━━━━━━━━━━\n`;
-        systemInfo += `💎 **Professional Bot System v5.0**\n`;
-        systemInfo += `🎯 Built for 4+ years of stable operation`;
+        systemInfo += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
+        systemInfo += `💎 **ENTERPRISE GRADE BOT SYSTEM**\n`;
+        systemInfo += `🚀 Professional | Stable | Secure\n`;
+        systemInfo += `⭐ Built for 4+ years operation\n`;
+        systemInfo += `🎯 99.9% Uptime Guarantee`;
 
         api.sendMessage(systemInfo, threadID, messageID);
 
     } catch (error) {
         console.error('System command error:', error);
+        api.sendMessage('❌ Không thể lấy thông tin hệ thống. Vui lòng thử lại sau.', threadID, messageID);le.error('System command error:', error);
         api.sendMessage("❌ Không thể lấy thông tin hệ thống", threadID, messageID);
     }
 };

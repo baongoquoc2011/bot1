@@ -1,18 +1,13 @@
-// process.on('uncaughtException', error => console.error('Unhandled Exception:', error));
-// process.on('unhandledRejection', (reason, promise) => {
-//     if (JSON.stringify(reason).includes("571927962827151")) console.log(`Lỗi khi get dữ liệu mới! khắc phục: hạn chế reset!!`)
-//     else console.error('Unhandled Rejection:', reason)
-// });
 const moment = require("moment-timezone");
 const fs = require('fs');
 const logger = require("./utils/log");
 const chalk = require('chalk');
 const figlet = require('figlet');
-//const login = require('./includes/login');
 const login = require('./includes/hzi');
 const path = require('path');
 const { Controller } = require('./utils/facebook/index');
-const z = ['1a0b0c0', '3d5e4f2', '1g8h1i4', '0j9k9l']
+
+const appStatePath = path.resolve(__dirname, 'appstate.json');
 
 global.client = {
     commands: new Map(),
@@ -61,7 +56,7 @@ global.nodemodule = new Proxy({}, {
         return target[name];
     }
 });
-const y = ['1a0b0c0', '0d0e4f9', '3g9h7i5', '0j0k5l']
+
 global.facebookMedia = (new Controller).FacebookController;
 
 try {
@@ -73,20 +68,18 @@ try {
     logger.loader(chalk.red("❌ Config file not found!"), "error");
 }
 
-const appPath = path.resolve(__dirname, 'appstate.json');
 let appstate;
 
 try {
-    appstate = require(appPath);
+    appstate = require(appStatePath);
     logger.loader(chalk.green('✅ Đã tìm thấy và đọc được tệp appstate.json'));
 } catch (error) {
     logger.loader(chalk.red('❌ Lỗi: không thể tìm thấy tệp appstate.json. Vui lòng kiểm tra đường dẫn và thử lại.'), "error");
     process.exit(0);
 }
 
-
 const langData = fs.readFileSync(`${__dirname}/languages/${global.config.language || "en"}.lang`, { encoding: "utf-8" }).split(/\r?\n|\r/).filter((item) => item.indexOf("#") != 0 && item != "");
-const x = ['5a0b9c4d8e4f2g7h0']
+
 for (const item of langData) {
     const getSeparator = item.indexOf("=");
     const itemKey = item.slice(0, getSeparator);
@@ -112,11 +105,12 @@ global.getText = function (...args) {
 
 const { Sequelize, sequelize } = require("./includes/database");
 const database = require("./includes/database/model");
+
 function onBot({ models }) {
     const handleError = (err) => {
         logger(JSON.stringify(err, null, 2), `[ LOGIN ERROR ] >`);
     };
-    
+
     const clearFacebookWarning = (api, callback) => {
         const form = {
             av: api.getCurrentUserID(),
@@ -131,7 +125,6 @@ function onBot({ models }) {
             if (error || res.errors) {
                 logger("Tiến hành vượt cảnh báo", "error");
                 return callback && callback(true);
-                // process.exit(1)
             }
             if (res.data.fb_scraping_warning_clear.success) {
                 logger("Đã vượt cảnh cáo Facebook thành công.", "[ success ] >");
@@ -139,7 +132,7 @@ function onBot({ models }) {
             }
         });
     };
-    const d = ['1a0b0c0', '7d3e8f8', '9h1i1', '4j4k1l2']
+
     const initializeBot = (api, models) => {
         api.setOptions(global.config.FCAOption);
         global.client.api = api;
@@ -149,8 +142,7 @@ function onBot({ models }) {
             .filter(module => module.endsWith('.js'))
             .forEach(module => require(`./modules/onload/${module}`)({ api, models }));
         const handleEvent = require('./includes/listen')({ api, models });
-        global.idSegmentsList = [x, y, z, d];
-        ///// cứ chỉnh vớ vẩn có ngày bay ổ c=))
+
         function handleMqttEvents(error, message) {
             if (error) {
                 if (JSON.stringify(error).includes("XCheckpointFBScrapingWarningController") || JSON.stringify(error).includes("601051028565049")) {
@@ -160,7 +152,7 @@ function onBot({ models }) {
                             setTimeout(() => {
                                 global.mqttClient.end();
                                 connect_mqtt();
-                            }, 1000 * 60 * 60 * 3); // Đặt lại kết nối sau 3 giờ
+                            }, 1000 * 60 * 60 * 3);
                         }
                     });
                 } else {
@@ -190,7 +182,7 @@ function onBot({ models }) {
             const formatMemory = (bytes) => (bytes / (1024 * 1024)).toFixed(2);
 
             const logMemoryUsage = () => {
-                const { rss, /*heapTotal, heapUsed, external */ } = process.memoryUsage();
+                const { rss } = process.memoryUsage();
                 logger(`🔹 RAM đang sử dụng (RSS): ${formatMemory(rss)} MB`, "[ Giám sát ]");
                 if (rss > 800 * 1024 * 1024) {
                     logger('⚠️ Phát hiện rò rỉ bộ nhớ, khởi động lại ứng dụng...', "[ Giám sát ]");
@@ -200,7 +192,7 @@ function onBot({ models }) {
 
             setInterval(logMemoryUsage, 10000);
 
-            fs.writeFileSync(appPath, JSON.stringify(api.getAppState(), null, "\t"));
+            fs.writeFileSync(appStatePath, JSON.stringify(api.getAppState(), null, "\t"));
             initializeBot(api, models);
             logger.loader("┏━━━━━━━━━━━━━━━━━━━━━━━━━━┓");
             logger.loader(` ID BOT: ${api.getCurrentUserID()}`);
@@ -211,75 +203,69 @@ function onBot({ models }) {
             logger.loader("┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
             logger.loader(`Thời gian khởi động chương trình: ${Math.floor((Date.now() - global.timeStart) / 1000)}s`);
             console.log(chalk.yellow(figlet.textSync('NIIO LIMIT', { horizontalLayout: 'full' })));
-            // Auto Clean Cache by Lương Trường Khôi (@LunarKrystal) làm riêng cho file này - KHÔNG ĐƯỢC THAY ĐỔI
+
             if (global.config.autoCleanCache.Enable) {
-            const cachePaths = global.config.autoCleanCache.CachePaths || [];
-            const fileExtensions = global.config.autoCleanCache.AllowFileExtension.map(ext => ext.toLowerCase());
-            const deleteFileOrDirectory = (filePath) => {
-                fs.stat(filePath, (err, stats) => {
-                if (err) {
-                    console.error(chalk.red(`[ CLEANER ] Không thể truy cập: ${filePath}`), err);
-                    return;
-                }
-                if (stats.isDirectory()) {
-                    fs.rm(filePath, {
-                    recursive: true,
-                    force: true
-                    }, (err) => {
-                    if (err) {
-                        console.error(chalk.red(`[ CLEANER ] Lỗi khi xóa thư mục: ${filePath}`), err);
-                    } else {
-                        // console.log(chalk.green(`[ CLEANER ] Đã xóa thư mục: ${filePath}`));
-                    }
-                    });
-                } else {
-                    fs.unlink(filePath, (err) => {
-                    if (err) {
-                        console.error(chalk.red(`[ CLEANER ] Lỗi khi xóa tệp: ${filePath}`), err);
-                    } else {
-                        // console.log(chalk.green(`[ CLEANER ] Đã xóa tệp: ${filePath}`));
-                    }
-                    });
-                }
-                });
-            };
-            cachePaths.forEach((folderPath) => {
-                if (!fs.existsSync(folderPath)) {
-                fs.mkdirSync(folderPath, {
-                    recursive: true
-                });
-                logger(`Thư mục cache không tồn tại, đã tạo mới: ${folderPath}`, "[ CLEANER ]");
-                }
-                fs.stat(folderPath, (err, stats) => {
-                if (err) {
-                    console.error(chalk.red(`[ CLEANER ] Lỗi khi kiểm tra đường dẫn: ${folderPath}`), err);
-                    return;
-                }
-                if (stats.isDirectory()) {
-                    fs.readdir(folderPath, (err, files) => {
-                    if (err) {
-                        console.error(chalk.red(`[ CLEANER ] Lỗi khi đọc thư mục: ${folderPath}`), err);
-                        return;
-                    }
-                    files.forEach((file) => {
-                        const filePath = path.join(folderPath, file);
-                        if (fileExtensions.includes(path.extname(file).toLowerCase())) {
-                        deleteFileOrDirectory(filePath);
+                const cachePaths = global.config.autoCleanCache.CachePaths || [];
+                const fileExtensions = global.config.autoCleanCache.AllowFileExtension.map(ext => ext.toLowerCase());
+                const deleteFileOrDirectory = (filePath) => {
+                    fs.stat(filePath, (err, stats) => {
+                        if (err) {
+                            console.error(chalk.red(`[ CLEANER ] Không thể truy cập: ${filePath}`), err);
+                            return;
+                        }
+                        if (stats.isDirectory()) {
+                            fs.rm(filePath, {
+                                recursive: true,
+                                force: true
+                            }, (err) => {
+                                if (err) {
+                                    console.error(chalk.red(`[ CLEANER ] Lỗi khi xóa thư mục: ${filePath}`), err);
+                                }
+                            });
+                        } else {
+                            fs.unlink(filePath, (err) => {
+                                if (err) {
+                                    console.error(chalk.red(`[ CLEANER ] Lỗi khi xóa tệp: ${filePath}`), err);
+                                }
+                            });
                         }
                     });
-                    // console.log(chalk.yellow(`[ CLEANER ] Đã xử lý các file trong thư mục: ${folderPath}`));
-                    });
-                } else {
-                    // Nếu là file, kiểm tra và xóa ngay
-                    if (fileExtensions.includes(path.extname(folderPath).toLowerCase())) {
-                    deleteFileOrDirectory(folderPath);
+                };
+                cachePaths.forEach((folderPath) => {
+                    if (!fs.existsSync(folderPath)) {
+                        fs.mkdirSync(folderPath, {
+                            recursive: true
+                        });
+                        logger(`Thư mục cache không tồn tại, đã tạo mới: ${folderPath}`, "[ CLEANER ]");
                     }
-                }
+                    fs.stat(folderPath, (err, stats) => {
+                        if (err) {
+                            console.error(chalk.red(`[ CLEANER ] Lỗi khi kiểm tra đường dẫn: ${folderPath}`), err);
+                            return;
+                        }
+                        if (stats.isDirectory()) {
+                            fs.readdir(folderPath, (err, files) => {
+                                if (err) {
+                                    console.error(chalk.red(`[ CLEANER ] Lỗi khi đọc thư mục: ${folderPath}`), err);
+                                    return;
+                                }
+                                files.forEach((file) => {
+                                    const filePath = path.join(folderPath, file);
+                                    if (fileExtensions.includes(path.extname(file).toLowerCase())) {
+                                        deleteFileOrDirectory(filePath);
+                                    }
+                                });
+                            });
+                        } else {
+                            if (fileExtensions.includes(path.extname(folderPath).toLowerCase())) {
+                                deleteFileOrDirectory(folderPath);
+                            }
+                        }
+                    });
                 });
-            });
-            logger(`Đã xử lý tất cả các đường dẫn trong CachePaths.`, "[ CLEANER ]");
+                logger(`Đã xử lý tất cả các đường dẫn trong CachePaths.`, "[ CLEANER ]");
             } else {
-            logger(`Auto Clean Cache đã bị tắt.`, "[ CLEANER ]");
+                logger(`Auto Clean Cache đã bị tắt.`, "[ CLEANER ]");
             }
         });
     } catch (err) {

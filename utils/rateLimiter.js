@@ -3,182 +3,321 @@ const logger = require('./logger');
 
 class RateLimiter {
     constructor() {
-        this.userLimits = new Map();
-        this.commandLimits = new Map();
+        this.limits = new Map();
         this.globalLimits = new Map();
-        
-        // Cấu hình giới hạn
+        this.stats = {
+            totalRequests: 0,
+            blockedRequests: 0,
+            globalRequests: 0
+        };
+
+        // Rate limit configurations
         this.config = {
             user: {
-                maxRequests: 30,        // 30 lệnh/phút
-                windowMs: 60 * 1000,    // 1 phút
-                blockDuration: 5 * 60 * 1000  // Block 5 phút
+                maxRequests: 10,
+                window: 60 * 1000, // 1 minute
+                blockDuration: 5 * 60 * 1000 // 5 minutes
             },
-            command: {
-                heavy: {                 // Lệnh nặng (AI, download...)
-                    maxRequests: 3,
-                    windowMs: 60 * 1000,
-                    blockDuration: 2 * 60 * 1000
-                },
-                normal: {               // Lệnh thường
-                    maxRequests: 10,
-                    windowMs: 60 * 1000,
-                    blockDuration: 60 * 1000
-                }
+            thread: {
+                maxRequests: 50,
+                window: 60 * 1000, // 1 minute
+                blockDuration: 2 * 60 * 1000 // 2 minutes
             },
             global: {
-                maxRequests: 1000,      // 1000 lệnh/phút toàn bot
-                windowMs: 60 * 1000
+                maxRequests: 1000,
+                window: 60 * 1000, // 1 minute
+                blockDuration: 10 * 1000 // 10 seconds
+            },
+            command: {
+                cooldown: 3 * 1000 // 3 seconds default
             }
         };
 
-        this.heavyCommands = ['gemini', 'chatgpt', 'down', 'autodown', 'weather', 'search'];
-        this.startCleanup();
-    }
-
-    startCleanup() {
-        // Cleanup expired limits every 5 minutes
+        // Auto cleanup old entries
         setInterval(() => {
-            this.cleanupExpiredLimits();
-        }, 5 * 60 * 1000);
+            this.cleanup();
+        }, 5 * 60 * 1000); // Every 5 minutes
     }
 
-    checkUserLimit(userId) {
+    checkUserLimit(userID, commandName = null) {
         const now = Date.now();
-        const userKey = `user_${userId}`;
-        const limit = this.userLimits.get(userKey) || { requests: [], blocked: false, blockedUntil: 0 };
-
-        // Kiểm tra nếu user đang bị block
-        if (limit.blocked && now < limit.blockedUntil) {
-            const remainingTime = Math.ceil((limit.blockedUntil - now) / 1000);
-            return {
-                allowed: false,
-                reason: `Bạn đang bị giới hạn. Thời gian còn lại: ${remainingTime}s`,
-                retryAfter: remainingTime
-            };
-        } else if (limit.blocked && now >= limit.blockedUntil) {
-            // Unblock user
-            limit.blocked = false;
-            limit.requests = [];
+        const key = `user_${userID}`;
+        
+        if (!this.limits.has(key)) {
+            this.limits.set(key, {
+                requests: [],
+                blocked: false,
+                blockExpiry: 0
+            });
         }
 
-        // Lọc requests trong window
-        const windowStart = now - this.config.user.windowMs;
-        limit.requests = limit.requests.filter(time => time > windowStart);
-
-        if (limit.requests.length >= this.config.user.maxRequests) {
-            // Block user
-            limit.blocked = true;
-            limit.blockedUntil = now + this.config.user.blockDuration;
-            this.userLimits.set(userKey, limit);
-            
-            logger.warn(`User ${userId} rate limited`, 'RATE_LIMIT');
-            
+        const userLimit = this.limits.get(key);
+        
+        // Check if user is currently blocked
+        if (userLimit.blocked && now < userLimit.blockExpiry) {
+            this.stats.blockedRequests++;
             return {
                 allowed: false,
-                reason: `Quá nhiều yêu cầu! Bạn bị giới hạn ${this.config.user.blockDuration / 1000}s`,
-                retryAfter: this.config.user.blockDuration / 1000
+                reason: 'USER_BLOCKED',
+                retryAfter: userLimit.blockExpiry - now
             };
         }
 
-        limit.requests.push(now);
-        this.userLimits.set(userKey, limit);
+        // Remove expired requests
+        userLimit.requests = userLimit.requests.filter(
+            timestamp => now - timestamp < this.config.user.window
+        );
+
+        // Check rate limit
+        if (userLimit.requests.length >= this.config.user.maxRequests) {
+            userLimit.blocked = true;
+            userLimit.blockExpiry = now + this.config.user.blockDuration;
+            
+            logger.warn(`User ${userID} rate limited`, 'RATE_LIMIT');
+            this.stats.blockedRequests++;
+            
+            return {
+                allowed: false,
+                reason: 'RATE_LIMIT_EXCEEDED',
+                retryAfter: this.config.user.blockDuration
+            };
+        }
+
+        // Check command-specific cooldown
+        if (commandName && global.client?.cooldowns) {
+            const cooldownKey = `${userID}_${commandName}`;
+            const lastUsed = global.client.cooldowns.get(cooldownKey);
+            
+            if (lastUsed && now - lastUsed < this.config.command.cooldown) {
+                return {
+                    allowed: false,
+                    reason: 'COMMAND_COOLDOWN',
+                    retryAfter: this.config.command.cooldown - (now - lastUsed)
+                };
+            }
+            
+            global.client.cooldowns.set(cooldownKey, now);
+        }
+
+        // Add request
+        userLimit.requests.push(now);
+        userLimit.blocked = false;
+        this.stats.totalRequests++;
 
         return { allowed: true };
     }
 
-    checkCommandLimit(userId, commandName) {
-        const isHeavyCommand = this.heavyCommands.includes(commandName);
-        const config = isHeavyCommand ? this.config.command.heavy : this.config.command.normal;
-        
+    checkThreadLimit(threadID) {
         const now = Date.now();
-        const commandKey = `${commandName}_${userId}`;
-        const limit = this.commandLimits.get(commandKey) || { requests: [], blocked: false, blockedUntil: 0 };
-
-        // Kiểm tra block
-        if (limit.blocked && now < limit.blockedUntil) {
-            const remainingTime = Math.ceil((limit.blockedUntil - now) / 1000);
-            return {
-                allowed: false,
-                reason: `Lệnh ${commandName} bị giới hạn. Thời gian còn lại: ${remainingTime}s`,
-                retryAfter: remainingTime
-            };
-        } else if (limit.blocked && now >= limit.blockedUntil) {
-            limit.blocked = false;
-            limit.requests = [];
+        const key = `thread_${threadID}`;
+        
+        if (!this.limits.has(key)) {
+            this.limits.set(key, {
+                requests: [],
+                blocked: false,
+                blockExpiry: 0
+            });
         }
 
-        // Lọc requests
-        const windowStart = now - config.windowMs;
-        limit.requests = limit.requests.filter(time => time > windowStart);
-
-        if (limit.requests.length >= config.maxRequests) {
-            limit.blocked = true;
-            limit.blockedUntil = now + config.blockDuration;
-            this.commandLimits.set(commandKey, limit);
-            
-            logger.warn(`Command ${commandName} rate limited for user ${userId}`, 'RATE_LIMIT');
-            
+        const threadLimit = this.limits.get(key);
+        
+        // Check if thread is currently blocked
+        if (threadLimit.blocked && now < threadLimit.blockExpiry) {
+            this.stats.blockedRequests++;
             return {
                 allowed: false,
-                reason: `Lệnh ${commandName} bị giới hạn ${config.blockDuration / 1000}s`,
-                retryAfter: config.blockDuration / 1000
+                reason: 'THREAD_BLOCKED',
+                retryAfter: threadLimit.blockExpiry - now
             };
         }
 
-        limit.requests.push(now);
-        this.commandLimits.set(commandKey, limit);
+        // Remove expired requests
+        threadLimit.requests = threadLimit.requests.filter(
+            timestamp => now - timestamp < this.config.thread.window
+        );
+
+        // Check rate limit
+        if (threadLimit.requests.length >= this.config.thread.maxRequests) {
+            threadLimit.blocked = true;
+            threadLimit.blockExpiry = now + this.config.thread.blockDuration;
+            
+            logger.warn(`Thread ${threadID} rate limited`, 'RATE_LIMIT');
+            this.stats.blockedRequests++;
+            
+            return {
+                allowed: false,
+                reason: 'THREAD_RATE_LIMIT_EXCEEDED',
+                retryAfter: this.config.thread.blockDuration
+            };
+        }
+
+        // Add request
+        threadLimit.requests.push(now);
+        threadLimit.blocked = false;
+
         return { allowed: true };
     }
 
     checkGlobalLimit() {
         const now = Date.now();
-        const globalKey = 'global';
-        const limit = this.globalLimits.get(globalKey) || { requests: [] };
+        const key = 'global';
+        
+        if (!this.globalLimits.has(key)) {
+            this.globalLimits.set(key, {
+                requests: [],
+                blocked: false,
+                blockExpiry: 0
+            });
+        }
 
-        const windowStart = now - this.config.global.windowMs;
-        limit.requests = limit.requests.filter(time => time > windowStart);
-
-        if (limit.requests.length >= this.config.global.maxRequests) {
-            logger.error('Global rate limit exceeded!', 'RATE_LIMIT');
+        const globalLimit = this.globalLimits.get(key);
+        
+        // Check if globally blocked
+        if (globalLimit.blocked && now < globalLimit.blockExpiry) {
+            this.stats.blockedRequests++;
             return {
                 allowed: false,
-                reason: 'Bot đang quá tải, vui lòng thử lại sau',
-                retryAfter: 60
+                reason: 'GLOBAL_BLOCKED',
+                retryAfter: globalLimit.blockExpiry - now
             };
         }
 
-        limit.requests.push(now);
-        this.globalLimits.set(globalKey, limit);
+        // Remove expired requests
+        globalLimit.requests = globalLimit.requests.filter(
+            timestamp => now - timestamp < this.config.global.window
+        );
+
+        // Check global rate limit
+        if (globalLimit.requests.length >= this.config.global.maxRequests) {
+            globalLimit.blocked = true;
+            globalLimit.blockExpiry = now + this.config.global.blockDuration;
+            
+            logger.warn('Global rate limit exceeded', 'RATE_LIMIT');
+            this.stats.blockedRequests++;
+            
+            return {
+                allowed: false,
+                reason: 'GLOBAL_RATE_LIMIT_EXCEEDED',
+                retryAfter: this.config.global.blockDuration
+            };
+        }
+
+        // Add request
+        globalLimit.requests.push(now);
+        globalLimit.blocked = false;
+        this.stats.globalRequests++;
+
         return { allowed: true };
     }
 
-    cleanupExpiredLimits() {
-        const now = Date.now();
-        
-        // Cleanup user limits
-        for (const [key, limit] of this.userLimits.entries()) {
-            if (!limit.blocked && limit.requests.length === 0) {
-                this.userLimits.delete(key);
-            }
+    checkAllLimits(userID, threadID, commandName = null) {
+        // Check global limit first
+        const globalCheck = this.checkGlobalLimit();
+        if (!globalCheck.allowed) {
+            return globalCheck;
         }
-        
-        // Cleanup command limits
-        for (const [key, limit] of this.commandLimits.entries()) {
-            if (!limit.blocked && limit.requests.length === 0) {
-                this.commandLimits.delete(key);
+
+        // Check user limit
+        const userCheck = this.checkUserLimit(userID, commandName);
+        if (!userCheck.allowed) {
+            return userCheck;
+        }
+
+        // Check thread limit
+        const threadCheck = this.checkThreadLimit(threadID);
+        if (!threadCheck.allowed) {
+            return threadCheck;
+        }
+
+        return { allowed: true };
+    }
+
+    unblockUser(userID) {
+        const key = `user_${userID}`;
+        if (this.limits.has(key)) {
+            const userLimit = this.limits.get(key);
+            userLimit.blocked = false;
+            userLimit.blockExpiry = 0;
+            userLimit.requests = [];
+            logger.info(`User ${userID} unblocked`, 'RATE_LIMIT');
+        }
+    }
+
+    unblockThread(threadID) {
+        const key = `thread_${threadID}`;
+        if (this.limits.has(key)) {
+            const threadLimit = this.limits.get(key);
+            threadLimit.blocked = false;
+            threadLimit.blockExpiry = 0;
+            threadLimit.requests = [];
+            logger.info(`Thread ${threadID} unblocked`, 'RATE_LIMIT');
+        }
+    }
+
+    cleanup() {
+        const now = Date.now();
+        let cleaned = 0;
+
+        // Clean up expired user/thread limits
+        for (const [key, limit] of this.limits) {
+            if (limit.blocked && now > limit.blockExpiry) {
+                limit.blocked = false;
+                limit.blockExpiry = 0;
+            }
+            
+            // Remove old requests
+            const oldLength = limit.requests.length;
+            limit.requests = limit.requests.filter(
+                timestamp => now - timestamp < Math.max(this.config.user.window, this.config.thread.window)
+            );
+            
+            // Remove empty entries
+            if (limit.requests.length === 0 && !limit.blocked) {
+                this.limits.delete(key);
+                cleaned++;
             }
         }
 
-        logger.debug('Cleaned up expired rate limits', 'RATE_LIMIT');
+        // Clean up global limits
+        for (const [key, limit] of this.globalLimits) {
+            if (limit.blocked && now > limit.blockExpiry) {
+                limit.blocked = false;
+                limit.blockExpiry = 0;
+            }
+            
+            limit.requests = limit.requests.filter(
+                timestamp => now - timestamp < this.config.global.window
+            );
+        }
+
+        if (cleaned > 0) {
+            logger.debug(`Cleaned up ${cleaned} expired rate limit entries`, 'RATE_LIMIT');
+        }
     }
 
     getStats() {
         return {
-            activeUsers: this.userLimits.size,
-            activeCommands: this.commandLimits.size,
-            globalRequests: this.globalLimits.get('global')?.requests?.length || 0
+            ...this.stats,
+            activeUsers: this.limits.size,
+            blockedUsers: Array.from(this.limits.values()).filter(l => l.blocked).length,
+            blockedRate: this.stats.totalRequests > 0 
+                ? (this.stats.blockedRequests / this.stats.totalRequests * 100).toFixed(2) + '%'
+                : '0%'
         };
+    }
+
+    updateConfig(newConfig) {
+        this.config = { ...this.config, ...newConfig };
+        logger.info('Rate limiter configuration updated', 'RATE_LIMIT');
+    }
+
+    resetStats() {
+        this.stats = {
+            totalRequests: 0,
+            blockedRequests: 0,
+            globalRequests: 0
+        };
+        logger.info('Rate limiter stats reset', 'RATE_LIMIT');
     }
 }
 
