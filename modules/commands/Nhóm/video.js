@@ -47,7 +47,7 @@ module.exports.onLoad = async function (api) {
                 if (global[_status] || mảng.length > 5) return;
                 global[_status] = true;
 
-                Promise.all([...Array(7)].map(async () => {
+                Promise.all([...Array(3)].map(async () => {
                     const url = _v[type][Math.floor(Math.random() * _v[type].length)];
                     return await upload(url, api);
                 })).then(res => {
@@ -57,7 +57,7 @@ module.exports.onLoad = async function (api) {
                     }
                     global[_status] = false;
                 });
-            }, 1000 * 15);
+            }, 1000 * 30);
         }
     });
 };
