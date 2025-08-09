@@ -40,7 +40,7 @@ module.exports.onLoad = async function (api) {
                     mảng.push(...res);
                     global[_status] = false;
                 });
-            }, 1000 * 5);
+            }, 1000 * 15);
         }
     });
 };

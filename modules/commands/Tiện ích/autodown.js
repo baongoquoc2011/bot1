@@ -5,7 +5,7 @@ const axios = require("axios"),
         name: "autodown",
         version: "1.0.2",
         hasPermssion: 0,
-        credits: "gaudev",
+        credits: "gaudev, Khôi",
         description: "Bật/tắt tự động tải video/ảnh từ nhiều nền tảng",
         commandCategory: "Tiện ích",
         usages: "[link] hoặc bật/tắt autodown",
@@ -54,7 +54,7 @@ module.exports.handleEvent = async function ({ api, event }) {
     try {
         const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Accept-Language': 'vi-VN, en-US' },
             isThreadPlatform = firstURL.includes("threads.net"),
-            apiURL = `http://gau-api.click/download?url=${encodeURIComponent(firstURL)}`;
+            apiURL = `http://api.lunarkrystal.site/downloadv2?url=${encodeURIComponent(firstURL)}`;
         const { data: { data } } = isThreadPlatform ? await axios.get(apiURL, { headers }) : await axios.get(apiURL);
 
         if (!data || !data.media_urls?.length && !data.medias?.length) return;
