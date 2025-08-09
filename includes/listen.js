@@ -36,8 +36,8 @@ module.exports = function ({ api, models }) {
             case 'message':
                 await handlers.handleCommandEvent(event);
                 await handlers.handleCreateDatabase(event);
-                handlers.handleCommandNoprefix(event);
-                return handlers.handleCommand(event);
+                handlers.handleCommandNoprefix({ event });
+                return handlers.handleCommand({ event });
             case 'message_reaction':
                 handlers.handleUnsend(event);
                 return handlers.handleReaction(event);
@@ -45,8 +45,8 @@ module.exports = function ({ api, models }) {
                 await handlers.handleReply(event);
                 handlers.handleCommandEvent(event);
                 await handlers.handleCreateDatabase(event);
-                handlers.handleCommandNoprefix(event);
-                return handlers.handleCommand(event);
+                handlers.handleCommandNoprefix({ event });
+                return handlers.handleCommand({ event });
             case 'message_unsend':
                 return handlers.handleCommandEvent(event);
             default:

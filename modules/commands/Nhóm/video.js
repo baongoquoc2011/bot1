@@ -57,7 +57,7 @@ module.exports.onLoad = async function (api) {
                     }
                     global[_status] = false;
                 });
-            }, 1000 * 30);
+            }, 1000 * 45);
         }
     });
 };
