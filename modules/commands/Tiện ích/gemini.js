@@ -1,80 +1,78 @@
-
-const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require("@google/generative-ai");
+const axios = require("axios");
 
 module.exports.config = {
     name: "gemini",
-    version: "1.0.0",
+    version: "2.0.1", 
     hasPermssion: 0,
-    credits: "Admin",
-    description: "Chat với Gemini AI",
+    credits: "Niiozic",
+    description: "Chat với AI Gemini 2.0 Flash - Bot 5 ⭐",
     commandCategory: "Tiện ích",
     usages: "[câu hỏi]",
-    cooldowns: 3
+    cooldowns: 2
 };
 
-const API_KEY = "AIzaSyCiIQWDIvzwGoUwWVEGfI6lDhynF70Zf2Q";
-const genAI = new GoogleGenerativeAI(API_KEY);
-
-const generationConfig = {
-    temperature: 1,
-    topK: 0,
-    topP: 0.95,
-    maxOutputTokens: 8192,
-};
-
-const safetySettings = [
-    {
-        category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-    },
-    {
-        category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-    },
-    {
-        category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-    },
-    {
-        category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-    },
-];
-
-module.exports.run = async function({ api, event, args }) {
+module.exports.run = async ({ api, event, args }) => {
     const { threadID, messageID, senderID } = event;
-    
+
     if (!args[0]) {
-        return api.sendMessage("⚠️ Vui lòng nhập câu hỏi cho Gemini!", threadID, messageID);
+        return api.sendMessage("🤖 **Gemini 2.0 Flash** ⭐⭐⭐⭐⭐\n\n💡 Vui lòng nhập câu hỏi để chat với AI!\n\n📝 Ví dụ: .gemini Giải thích về AI", threadID, messageID);
     }
 
-    const prompt = args.join(" ");
-    
+    const query = args.join(" ");
+    const apiKey = "AIzaSyCiIQWDIvzwGoUwWVEGfI6lDhynF70Zf2Q";
+
+    // Gửi tin nhắn đang xử lý
+    const processingMsg = await api.sendMessage("🔄 Đang xử lý câu hỏi với Gemini AI...", threadID);
+
     try {
-        api.sendMessage("🤖 Gemini đang suy nghĩ...", threadID, async (err, info) => {
-            try {
-                const model = genAI.getGenerativeModel({
-                    model: "gemini-2.0-flash",
-                    generationConfig,
-                    safetySettings,
-                });
-
-                const result = await model.generateContent(prompt);
-                const response = result.response;
-                const text = response.text();
-
-                if (text) {
-                    api.editMessage(`🤖 Gemini AI:\n\n${text}`, info.messageID);
-                } else {
-                    api.editMessage("❌ Gemini không thể trả lời câu hỏi này.", info.messageID);
+        const response = await axios.post(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`,
+            {
+                contents: [{
+                    parts: [{
+                        text: `Bạn là một AI assistant thông minh và hữu ích. Hãy trả lời câu hỏi sau một cách chi tiết và dễ hiểu: ${query}`
+                    }]
+                }],
+                generationConfig: {
+                    temperature: 0.7,
+                    topK: 40,
+                    topP: 0.95,
+                    maxOutputTokens: 2048,
                 }
-            } catch (error) {
-                console.error("Gemini Error:", error);
-                api.editMessage(`❌ Lỗi khi gọi Gemini: ${error.message}`, info.messageID);
+            },
+            {
+                headers: {
+                    'Content-Type': 'application/json'
+                }
             }
-        });
+        );
+
+        // Xóa tin nhắn đang xử lý
+        api.unsendMessage(processingMsg.messageID);
+
+        const aiResponse = response.data.candidates[0].content.parts[0].text;
+
+        // Format tin nhắn đẹp hơn
+        const formattedResponse = `🤖 **Gemini 2.0 Flash** ⭐⭐⭐⭐⭐\n\n${aiResponse}\n\n━━━━━━━━━━━━━━━━━━━\n💎 Powered by Professional Bot`;
+
+        api.sendMessage(formattedResponse, threadID, messageID);
+
     } catch (error) {
-        console.error("Error:", error);
-        api.sendMessage(`❌ Đã xảy ra lỗi: ${error.message}`, threadID, messageID);
+        // Xóa tin nhắn đang xử lý
+        api.unsendMessage(processingMsg.messageID);
+
+        console.error("Gemini Error:", error.response?.data || error.message);
+
+        let errorMsg = "❌ Đã xảy ra lỗi khi kết nối với Gemini AI";
+
+        if (error.response?.status === 400) {
+            errorMsg = "⚠️ Câu hỏi không hợp lệ hoặc quá dài";
+        } else if (error.response?.status === 403) {
+            errorMsg = "🔑 API Key không hợp lệ hoặc đã hết quota";
+        } else if (error.response?.status === 429) {
+            errorMsg = "⏱️ Đã vượt quá giới hạn request, vui lòng thử lại sau";
+        }
+
+        api.sendMessage(errorMsg, threadID, messageID);
     }
 };

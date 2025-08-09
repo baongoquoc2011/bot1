@@ -1,12 +1,16 @@
 this.config = {
     name: "help",
-    version: "1.1.1",
+    version: "2.0.0",
     hasPermssion: 0,
-    credits: "DC-Nam mod by Niio-team",
-    description: "Xem danh sách lệnh và info",
+    credits: "Professional Bot Team",
+    description: "Menu lệnh chuyên nghiệp - Bot 5 ⭐",
     commandCategory: "Nhóm",
-    usages: "[tên lệnh/all]",
-    cooldowns: 0
+    usages: "[Tên module/all]",
+    cooldowns: 3,
+    envConfig: {
+        autoUnsend: true,
+        delayUnsend: 60
+    }
 };
 this.languages = {
     "vi": {},
@@ -88,7 +92,7 @@ this.run = async function({
             msg += `[ ${cmd.cmdCategory.toUpperCase()} ]\n📝 Tổng lệnh: ${cmd.nameModule.length} lệnh\n${cmd.nameModule.join(", ")}\n\n`;
         });
         msg += `📝 Tổng số lệnh: ${cmds.size} lệnh\n👤 Tổng số admin bot: ${admin.length}\n👾 Tên Bot: ${NameBot}\n🕹️ Phiên bản: ${version}\n⏰ Hôm nay là: ${thu}\n⏱️ Thời gian: ${time}\n${prefix}help + tên lệnh để xem chi tiết\n${prefix}help + all để xem tất cả lệnh`;
-        
+
         const helpEmbed = {
     body: `🌟 BOT 5 SAO - HƯỚNG DẪN SỬ DỤNG 🌟\n\n${msg}\n\n💎 Bot được phát triển với chất lượng 5 sao\n⭐ Hỗ trợ 24/7 - Tính năng đa dạng\n🚀 Cập nhật liên tục - Hiệu suất cao\n\n📞 Liên hệ Admin nếu cần hỗ trợ!`,
     attachment: global.anime?.splice(0, 1) || []

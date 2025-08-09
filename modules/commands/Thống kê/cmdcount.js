@@ -1,16 +1,72 @@
 
 const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 
 module.exports.config = {
     name: "cmdcount",
-    version: "1.0.0",
+    version: "2.0.0",
     hasPermssion: 0,
-    credits: "Admin",
-    description: "Đếm tổng số lệnh trong bot",
+    credits: "Professional Bot",
+    description: "Thống kê lệnh chuyên nghiệp - Bot 5 ⭐",
     commandCategory: "Thống kê",
     usages: "",
     cooldowns: 5
+};
+
+module.exports.run = async ({ api, event }) => {
+    const { threadID, messageID } = event;
+    
+    try {
+        const commandsPath = path.join(__dirname, '../');
+        let commandCount = 0;
+        let categoryStats = {};
+        
+        // Đọc tất cả thư mục trong commands
+        const categories = fs.readdirSync(commandsPath).filter(item => {
+            return fs.statSync(path.join(commandsPath, item)).isDirectory();
+        });
+        
+        for (const category of categories) {
+            const categoryPath = path.join(commandsPath, category);
+            const files = fs.readdirSync(categoryPath).filter(file => file.endsWith('.js'));
+            
+            commandCount += files.length;
+            categoryStats[category] = files.length;
+        }
+        
+        // Tạo thống kê chi tiết
+        let categoryDetails = "";
+        for (const [category, count] of Object.entries(categoryStats)) {
+            const emoji = getCategoryEmoji(category);
+            categoryDetails += `${emoji} **${category}:** ${count} lệnh\n`;
+        }
+        
+        const totalCommands = Object.values(global.client.commands).length || commandCount;
+        
+        const result = `📊 **Thống Kê Lệnh Bot** ⭐⭐⭐⭐⭐\n\n🎯 **Tổng số lệnh:** ${totalCommands} lệnh\n\n📂 **Phân loại theo danh mục:**\n${categoryDetails}\n🏆 **Trạng thái:** Bot Chuyên Nghiệp 5 Sao\n💎 **Chất lượng:** Premium Commands\n🚀 **Hiệu suất:** Tối ưu hoàn hảo\n\n━━━━━━━━━━━━━━━━━━━\n💼 Professional Bot Statistics`;
+        
+        api.sendMessage(result, threadID, messageID);
+        
+    } catch (error) {
+        api.sendMessage("❌ Không thể thống kê lệnh", threadID, messageID);
+    }
+};
+
+function getCategoryEmoji(category) {
+    const emojiMap = {
+        'Admin': '⚙️',
+        'Coin': '💰',
+        'Game': '🎮', 
+        'Nhóm': '👥',
+        'Spam': '⚡',
+        'Thống kê': '📊',
+        'Tiện ích': '🛠️',
+        'Tìm kiếm': '🔍',
+        'Ảnh': '🖼️'
+    };
+    return emojiMap[category] || '📁';
+}ldowns: 5
 };
 
 module.exports.run = async function({ api, event }) {
