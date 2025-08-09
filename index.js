@@ -3,7 +3,7 @@ const log = require("./utils/log");
 require('./includes/chess/covua');
 
 const startBot = () => {
-    log('🌸 ĐANG KHỞI ĐỘNG BOT', "⟦ KÍCH HOẠT ⟧⪼ ");
+    log('🌟 BOT 5 SAO - ĐANG KHỞI ĐỘNG 🌟', "⟦ KÍCH HOẠT ⟧⪼ ");
     const child = spawn("node", ["--trace-warnings", "--async-stack-traces", "niio-limit.js"], {
         cwd: __dirname,
         stdio: "inherit",

@@ -251,13 +251,12 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
             return;
         } catch (e) {
             // In ra lỗi trong console để dễ dàng debug
-            console.error('Lỗi xảy ra:', e);
+            console.error('❌ Lỗi xảy ra tại lệnh:', command.config.name, e);
 
-            // Nếu lỗi là đối tượng, chuyển nó thành chuỗi để gửi
-            let errorMessage = e instanceof Error ? e.stack || e.message : JSON.stringify(e);
-
-            // Gửi thông báo lỗi đến người dùng
-            return api.sendMessage(`${errorMessage}`, threadID, (err) => {
+            // Gửi thông báo lỗi thân thiện đến người dùng
+            const errorMsg = `❌ Lỗi khi thực thi lệnh "${command.config.name}"\n💡 Vui lòng thử lại sau hoặc liên hệ Admin`;
+            
+            return api.sendMessage(errorMsg, threadID, (err) => {
                 if (err) console.error('Lỗi khi gửi tin nhắn:', err);
             }, messageID);
         }

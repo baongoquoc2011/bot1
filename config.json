@@ -51,5 +51,8 @@
     "leave": {
         "status": false,
         "number": 5
-    }
+    },
+    "APPSTATEPATH": "./appstate.json",
+    "AUTO_RESTART": true,
+    "LOG_LEVEL": "info"
 }

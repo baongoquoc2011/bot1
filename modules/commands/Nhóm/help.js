@@ -55,15 +55,15 @@ this.run = async function({
             const commandName = args.shift().toLowerCase() || "";
             const commandValues = [...cmds.keys()]; // Chuyển đổi iterator thành mảng
             const checker = stringSimilarity.findBestMatch(commandName, commandValues);
-        
+
             if (checker.bestMatch.rating >= 0.5) {
                 command = client.commands.get(checker.bestMatch.target);
             }
-        
+
             msg = `⚠️ Không tìm thấy lệnh '${type}' trong hệ thống.\n📌 Lệnh gần giống được tìm thấy: '${checker.bestMatch.target}'`;
             return api.sendMessage(msg, tid, mid);
         }
-        
+
         const cmd = command.config;
         msg = `[ HƯỚNG DẪN SỬ DỤNG ]\n\n📜 Tên lệnh: ${cmd.name}\n🕹️ Phiên bản: ${cmd.version}\n🔑 Quyền Hạn: ${TextPr(cmd.hasPermssion)}\n📝 Mô Tả: ${cmd.description}\n🏘️ Nhóm: ${cmd.commandCategory}\n📌 Cách Dùng: ${cmd.usages}\n⏳ Cooldowns: ${cmd.cooldowns}s`;
         return api.sendMessage(msg, tid, mid);
@@ -88,7 +88,13 @@ this.run = async function({
             msg += `[ ${cmd.cmdCategory.toUpperCase()} ]\n📝 Tổng lệnh: ${cmd.nameModule.length} lệnh\n${cmd.nameModule.join(", ")}\n\n`;
         });
         msg += `📝 Tổng số lệnh: ${cmds.size} lệnh\n👤 Tổng số admin bot: ${admin.length}\n👾 Tên Bot: ${NameBot}\n🕹️ Phiên bản: ${version}\n⏰ Hôm nay là: ${thu}\n⏱️ Thời gian: ${time}\n${prefix}help + tên lệnh để xem chi tiết\n${prefix}help + all để xem tất cả lệnh`;
-        return api.sendMessage(msg, tid, mid);
+        
+        const helpEmbed = {
+    body: `🌟 BOT 5 SAO - HƯỚNG DẪN SỬ DỤNG 🌟\n\n${msg}\n\n💎 Bot được phát triển với chất lượng 5 sao\n⭐ Hỗ trợ 24/7 - Tính năng đa dạng\n🚀 Cập nhật liên tục - Hiệu suất cao\n\n📞 Liên hệ Admin nếu cần hỗ trợ!`,
+    attachment: global.anime?.splice(0, 1) || []
+};
+
+return api.sendMessage(helpEmbed, tid, mid);
     }
 }
 function S(k) {
