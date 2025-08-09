@@ -15,69 +15,81 @@ function byte2mb(bytes) {
 	return `${n.toFixed(n < 10 && l > 0 ? 1 : 0)}${units[l]}`;
 }
 
-module.exports.run = async function ({ api, event }) {
-	const { cpu, graphics, time, cpuTemperature, currentLoad, memLayout, diskLayout, mem, osInfo } = require ("systeminformation");
-	const timeStart = Date.now();
-	try {
-		const pidusage = await require ("pidusage")(process.pid)
-		var { manufacturer, brand, speedMax, physicalCores, cores } = await cpu();
-		var gpu = graphics()
-		var { main: mainTemp } = await cpuTemperature();
-		var { currentLoad: load } = await currentLoad();
-		var { uptime } = await time();
-		var diskInfo = await diskLayout();
-		var memInfo = await memLayout();
-		var { total: totalMem, available: availableMem } = await mem();
-		var { platform: OSPlatform, build: OSBuild } = await osInfo();;
-		var disk = [], i = 1;
-		var hours = Math.floor(uptime / (60 * 60));
-		var minutes = Math.floor((uptime % (60 * 60)) / 60);
-		var seconds = Math.floor(uptime % 60);
-		if (hours < 10) hours = "0" + hours;
-		if (minutes < 10) minutes = "0" + minutes;
-		if (seconds < 10) seconds = "0" + seconds;
-		const gpuName = (await gpu).controllers[0].model;
-		const gpuVendor = (await gpu).controllers[0].vendor;
-		const gpuVRAM = (await gpu).controllers[0].vram;
+module.exports.run = async function({ api, event }) {
+    const { threadID, messageID } = event;
 
-		for (const singleDisk of diskInfo) {
-			disk.push(
-					`==== 「 DISK ${i++} 」 ====\n` +
-					"Name: " + singleDisk.name + "\n" +
-					"Type: " + singleDisk.interfaceType + "\n" +
-					"Size: " + byte2mb(singleDisk.size) + "\n" +
-					"Temperature: " + singleDisk.temperature + "°C"
-			)
-		}
+    try {
+        const process = require('process');
+        const os = require('os');
+        const healthMonitor = require('../../../utils/healthMonitor');
+        const memoryManager = require('../../../utils/memoryManager');
+        const rateLimiter = require('../../../utils/rateLimiter');
 
-		return api.sendMessage(
-				"==== 「 CPU 」 ====\n" +
-				"CPU Model: " + manufacturer + " " + brand + " " + speedMax + "GHz\n" +
-				"Cores: " + physicalCores + "\n" +
-				"Threads: " + cores + "\n" +
-				"Temperature: " + mainTemp + "°C\n" +
-				"Load: " + load.toFixed(1) + "%\n" +
-				"Node usage: " + pidusage.cpu.toFixed(1) + "%\n" +
-				"==== 「 GPU 」 ====\n" +
-				"GPU Model: " + gpuName + "\n" +
-				"Brand: " + gpuVendor + "\n" +
-				"Vram: " + gpuVRAM + "\n" +
-				"==== 「 MEMORY 」 ====\n" +
-				"Size: " + byte2mb(memInfo[0].size) +
-				"\nType: " + memInfo[0].type +
-				"\nTotal: " + byte2mb(totalMem) +
-				"\nAvailable: " + byte2mb(availableMem) +
-				"\nNode usage: " + byte2mb(pidusage.memory) + "\n" +
-				disk.join("\n") + "\n" +
-				"==== 「 OS 」 ====\n" +
-				"Platform: " + OSPlatform +
-				"\nBuild: " + OSBuild +
-				"\nUptime: " + hours + ":" + minutes + ":" + seconds +
-				"\nPing: " + (Date.now() - timeStart) + "ms",
-				event.threadID, event.messageID
-		)
-	}
-	catch (e) {
-		console.log(e)
-	}
-}
+        const uptime = process.uptime();
+        const memUsage = process.memoryUsage();
+        const healthStatus = healthMonitor.getHealthStatus();
+        const memStats = memoryManager.getMemoryStats();
+        const rateLimitStats = rateLimiter.getStats();
+
+        const formatUptime = (seconds) => {
+            const days = Math.floor(seconds / 86400);
+            const hours = Math.floor((seconds % 86400) / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            const remainingSeconds = Math.floor(seconds % 60);
+
+            return `${days}d ${hours}h ${minutes}m ${remainingSeconds}s`;
+        };
+
+        const formatBytes = (bytes) => {
+            return Math.round(bytes / 1024 / 1024) + ' MB';
+        };
+
+        const getStatusEmoji = (status) => {
+            switch(status) {
+                case 'HEALTHY': return '🟢';
+                case 'WARNING': return '🟡';
+                case 'CRITICAL': return '🔴';
+                default: return '⚪';
+            }
+        };
+
+        let systemInfo = `🤖 **BOT 5 SAO - SYSTEM STATUS**\n\n`;
+        systemInfo += `${getStatusEmoji(healthStatus.status)} **Trạng thái:** ${healthStatus.status}\n\n`;
+
+        systemInfo += `⏱️ **Uptime:** ${formatUptime(uptime)}\n`;
+        systemInfo += `💾 **Memory:** ${formatBytes(memUsage.heapUsed)} / ${formatBytes(memUsage.heapTotal)}\n`;
+        systemInfo += `📊 **RSS:** ${formatBytes(memUsage.rss)}\n`;
+        systemInfo += `🔄 **External:** ${formatBytes(memUsage.external)}\n\n`;
+
+        systemInfo += `📈 **Performance:**\n`;
+        systemInfo += `   • Commands: ${healthStatus.commands.total} (${healthStatus.commands.success}✅ ${healthStatus.commands.failed}❌)\n`;
+        systemInfo += `   • Error Rate: ${healthStatus.commands.errorRate}\n`;
+        systemInfo += `   • Avg Response: ${healthStatus.commands.avgResponseTime}\n\n`;
+
+        systemInfo += `🚦 **Rate Limiting:**\n`;
+        systemInfo += `   • Active Users: ${rateLimitStats.activeUsers}\n`;
+        systemInfo += `   • Active Commands: ${rateLimitStats.activeCommands}\n`;
+        systemInfo += `   • Global Requests: ${rateLimitStats.globalRequests}\n\n`;
+
+        systemInfo += `🖥️ **System:**\n`;
+        systemInfo += `   • Node.js: ${process.version}\n`;
+        systemInfo += `   • OS: ${os.type()} ${os.release()}\n`;
+        systemInfo += `   • Platform: ${os.platform()}\n`;
+        systemInfo += `   • CPU: ${os.cpus().length} cores\n`;
+        systemInfo += `   • Hostname: ${os.hostname()}\n\n`;
+
+        systemInfo += `🛡️ **Security:**\n`;
+        systemInfo += `   • Errors (24h): ${healthStatus.errors.last24h}\n`;
+        systemInfo += `   • Critical Errors: ${healthStatus.errors.critical}\n\n`;
+
+        systemInfo += `━━━━━━━━━━━━━━━━━━━\n`;
+        systemInfo += `💎 **Professional Bot System v5.0**\n`;
+        systemInfo += `🎯 Built for 4+ years of stable operation`;
+
+        api.sendMessage(systemInfo, threadID, messageID);
+
+    } catch (error) {
+        console.error('System command error:', error);
+        api.sendMessage("❌ Không thể lấy thông tin hệ thống", threadID, messageID);
+    }
+};

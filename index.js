@@ -3,11 +3,24 @@ const log = require("./utils/log");
 require('./includes/chess/covua');
 
 const startBot = () => {
-    log('🌟 BOT 5 SAO - ĐANG KHỞI ĐỘNG 🌟', "⟦ KÍCH HOẠT ⟧⪼ ");
-    const child = spawn("node", ["--trace-warnings", "--async-stack-traces", "niio-limit.js"], {
+    log('🌟 BOT 5 SAO - PROFESSIONAL SYSTEM STARTING 🌟', "⟦ KÍCH HOẠT ⟧⪼ ");
+    
+    // Khởi động với garbage collection và memory optimization
+    const child = spawn("node", [
+        "--trace-warnings", 
+        "--async-stack-traces",
+        "--expose-gc",
+        "--max-old-space-size=512",
+        "--optimize-for-size",
+        "niio-limit.js"
+    ], {
         cwd: __dirname,
         stdio: "inherit",
-        shell: true
+        shell: true,
+        env: {
+            ...process.env,
+            NODE_ENV: 'production'
+        }
     });
 
     child.on("close", async (exitCode) => {

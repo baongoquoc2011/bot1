@@ -207,8 +207,30 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
             return api.sendMessage(global.getText("handleCommand", "permssionNotEnough", command.config.name, quyenhan), event.threadID, event.messageID);
 
         }
-        let slow = {};
+        // Rate limiting mới
+        const rateLimiter = require('../../utils/rateLimiter');
+        const logger = require('../../utils/logger');
+        
+        // Kiểm tra global limit
+        const globalCheck = rateLimiter.checkGlobalLimit();
+        if (!globalCheck.allowed) {
+            return api.sendMessage(`⚠️ ${globalCheck.reason}`, threadID, messageID);
+        }
 
+        // Kiểm tra user limit
+        const userCheck = rateLimiter.checkUserLimit(senderID);
+        if (!userCheck.allowed) {
+            return api.sendMessage(`🚫 ${userCheck.reason}`, threadID, messageID);
+        }
+
+        // Kiểm tra command limit
+        const commandCheck = rateLimiter.checkCommandLimit(senderID, command.config.name);
+        if (!commandCheck.allowed) {
+            return api.sendMessage(`⏰ ${commandCheck.reason}`, threadID, messageID);
+        }
+
+        // Legacy cooldown system (giữ lại cho tương thích)
+        let slow = {};
         if (!cooldowns.has(command.config.name)) cooldowns.set(command.config.name, new Map());
         const timestamps = cooldowns.get(command.config.name);
         const expirationTime = (command.config.cooldowns || 1) * 1000;
@@ -217,7 +239,7 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
             const expiration = timestamps.get(senderID) + expirationTime;
             if (dateNow < expiration) {
                 const timeLeft = ((expiration - dateNow) / 1000).toFixed(1);
-                return api.sendMessage(`🔄 Vui lòng quay lại sau ${timeLeft} giây`, threadID, messageID);
+                return api.sendMessage(`🔄 Cooldown: ${timeLeft}s`, threadID, messageID);
             }
         }
         slow[senderID] = dateNow;
@@ -250,14 +272,38 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
             await command?.run(Obj);
             return;
         } catch (e) {
-            // In ra lỗi trong console để dễ dàng debug
-            console.error('❌ Lỗi xảy ra tại lệnh:', command.config.name, e);
+            // Ghi log chi tiết lỗi
+            const timestamp = new Date().toISOString();
+            const errorLog = {
+                timestamp,
+                command: command.config.name,
+                threadID,
+                senderID,
+                error: {
+                    message: e.message,
+                    stack: e.stack,
+                    name: e.name
+                },
+                args: args.join(' ')
+            };
+            
+            // Ghi vào file log
+            require('fs-extra').appendFileSync('./logs/errors.log', JSON.stringify(errorLog) + '\n');
+            
+            console.error('❌ [ERROR]', timestamp, 'Command:', command.config.name, 'User:', senderID, 'Error:', e.message);
 
-            // Gửi thông báo lỗi thân thiện đến người dùng
-            const errorMsg = `❌ Lỗi khi thực thi lệnh "${command.config.name}"\n💡 Vui lòng thử lại sau hoặc liên hệ Admin`;
+            // Gửi thông báo lỗi thân thiện với ID lỗi để tracking
+            const errorId = Date.now().toString(36);
+            const errorMsg = `❌ Lỗi hệ thống (ID: ${errorId})\n🔧 Lệnh: ${command.config.name}\n💡 Đã ghi nhận và sẽ được khắc phục sớm\n📞 Liên hệ Admin nếu lỗi tiếp tục`;
             
             return api.sendMessage(errorMsg, threadID, (err) => {
-                if (err) console.error('Lỗi khi gửi tin nhắn:', err);
+                if (err) {
+                    console.error('[CRITICAL] Không thể gửi thông báo lỗi:', err);
+                    // Fallback: ghi log critical
+                    require('fs-extra').appendFileSync('./logs/critical.log', 
+                        JSON.stringify({timestamp, type: 'SEND_ERROR_FAILED', original_error: e.message, send_error: err.message}) + '\n'
+                    );
+                }
             }, messageID);
         }
     }
