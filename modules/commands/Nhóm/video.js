@@ -51,7 +51,10 @@ module.exports.onLoad = async function (api) {
                     const url = _v[type][Math.floor(Math.random() * _v[type].length)];
                     return await upload(url, api);
                 })).then(res => {
-                    mảng.push(...res);
+                    const validRes = res.filter(item => item !== null);
+                    if (validRes.length > 0) {
+                        mảng.push(...validRes);
+                    }
                     global[_status] = false;
                 });
             }, 1000 * 15);

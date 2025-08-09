@@ -170,7 +170,6 @@ function onBot({ models }) {
                 } catch (handleError) {
                     console.error('Error handling message:', handleError);
                 }
-                handleEvent(message);
             }
         }
 
