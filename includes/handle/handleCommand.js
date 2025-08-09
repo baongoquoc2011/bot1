@@ -10,7 +10,7 @@ global.prefixTO = {};
 module.exports = function ({ api, models, Users, Threads, Currencies }) {
     return async function ({ event }) {
         const startTime = Date.now();
-        const { senderID, threadID, messageID } = event;
+        let { senderID, threadID, messageID } = event;
         const { PREFIX, ADMINBOT, MAINTENANCE, FACEBOOK_ADMIN, NDH } = global.config;
         const { commandBanned } = global.data;
         const { commands, cooldowns } = global.client;

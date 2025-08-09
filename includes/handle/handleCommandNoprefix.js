@@ -7,10 +7,11 @@ module.exports = function ({ api, models, Users, Threads, Currencies }) {
         const { ADMINBOT, MAINTENANCE, FACEBOOK_ADMIN, NDH } = global.config;
         const { commandBanned } = global.data;
         const { commands, cooldowns, NPF_commands } = global.client;
-        var { body, senderID, threadID, messageID } = event;
+        var { body } = event;
+        let { senderID, threadID, messageID } = event;
         senderID = String(senderID);
         threadID = String(threadID);
-        const firstChar =body.trim().split(/\s+/)[0] // Lấy phần tử đầu tiên của body
+        const firstChar = body?.trim()?.split(/\s+/)[0] // Lấy phần tử đầu tiên của body
         const notCMD = NPF_commands.has(firstChar) ? firstChar : null;
 
         if (!notCMD || senderID === api.getCurrentUserID()) return;
