@@ -14,7 +14,7 @@ module.exports.config = {
 
 const stream_url = async function (url) {
     try {
-        const response = await axios.get(url, { 
+        const response = await axios.get(url, {
             timeout: 10000,
             responseType: 'stream'
         });
@@ -66,7 +66,7 @@ const upload = async (url, api) => {
     try {
         const streamData = await stream_url(url);
         if (!streamData) return null;
-        
+
         const form = { upload_1024: streamData };
         const res = await api.postFormData('https://upload.facebook.com/ajax/mercury/upload.php', form);
         const parsed = JSON.parse(res.body.replace('for (;;);', ''));
@@ -84,8 +84,25 @@ module.exports.run = async function (o) {
         gái: global.girl,
         trai: global.trai
     };
-    send({
-        body: videoTypes[o.args[0]] ? `Video ${o.args[0].charAt(0).toUpperCase() + o.args[0].slice(1)}` : 'Vui lòng nhập "anime", "gái", hoặc "trai" để nhận video tương ứng.',
-        attachment: videoTypes[o.args[0]] ? videoTypes[o.args[0]].splice(0, 1) : []
-    });
+    const videoUrl = videoTypes[o.args[0]] ? videoTypes[o.args[0]].splice(0, 1)[0] : null;
+    const platform = o.args[0] ? o.args[0].charAt(0).toUpperCase() + o.args[0].slice(1) : 'Unknown';
+
+    if (!videoUrl) {
+        return send('Vui lòng nhập "anime", "gái", hoặc "trai" để nhận video tương ứng.');
+    }
+
+    try {
+        const attachment = await global.utils.getStreamFromURL(videoUrl);
+        return api.sendMessage({
+            body: `📹 Video được gửi từ: ${platform}`,
+            attachment: attachment
+        }, event.threadID, event.messageID);
+    } catch (uploadError) {
+        console.log(`Upload error: ${uploadError.message}`);
+        return api.sendMessage(
+            `❌ Không thể tải video: ${uploadError.message}\n🔗 Link: ${videoUrl}`,
+            event.threadID,
+            event.messageID
+        );
+    }
 };

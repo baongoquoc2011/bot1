@@ -1,4 +1,3 @@
-
 const logger = require('./logger');
 
 class RateLimiter {
@@ -42,7 +41,7 @@ class RateLimiter {
     checkUserLimit(userID, commandName = null) {
         const now = Date.now();
         const key = `user_${userID}`;
-        
+
         if (!this.limits.has(key)) {
             this.limits.set(key, {
                 requests: [],
@@ -52,7 +51,7 @@ class RateLimiter {
         }
 
         const userLimit = this.limits.get(key);
-        
+
         // Check if user is currently blocked
         if (userLimit.blocked && now < userLimit.blockExpiry) {
             this.stats.blockedRequests++;
@@ -72,10 +71,10 @@ class RateLimiter {
         if (userLimit.requests.length >= this.config.user.maxRequests) {
             userLimit.blocked = true;
             userLimit.blockExpiry = now + this.config.user.blockDuration;
-            
+
             logger.warn(`User ${userID} rate limited`, 'RATE_LIMIT');
             this.stats.blockedRequests++;
-            
+
             return {
                 allowed: false,
                 reason: 'RATE_LIMIT_EXCEEDED',
@@ -87,7 +86,7 @@ class RateLimiter {
         if (commandName && global.client?.cooldowns) {
             const cooldownKey = `${userID}_${commandName}`;
             const lastUsed = global.client.cooldowns.get(cooldownKey);
-            
+
             if (lastUsed && now - lastUsed < this.config.command.cooldown) {
                 return {
                     allowed: false,
@@ -95,7 +94,7 @@ class RateLimiter {
                     retryAfter: this.config.command.cooldown - (now - lastUsed)
                 };
             }
-            
+
             global.client.cooldowns.set(cooldownKey, now);
         }
 
@@ -110,7 +109,7 @@ class RateLimiter {
     checkThreadLimit(threadID) {
         const now = Date.now();
         const key = `thread_${threadID}`;
-        
+
         if (!this.limits.has(key)) {
             this.limits.set(key, {
                 requests: [],
@@ -120,7 +119,7 @@ class RateLimiter {
         }
 
         const threadLimit = this.limits.get(key);
-        
+
         // Check if thread is currently blocked
         if (threadLimit.blocked && now < threadLimit.blockExpiry) {
             this.stats.blockedRequests++;
@@ -140,10 +139,10 @@ class RateLimiter {
         if (threadLimit.requests.length >= this.config.thread.maxRequests) {
             threadLimit.blocked = true;
             threadLimit.blockExpiry = now + this.config.thread.blockDuration;
-            
+
             logger.warn(`Thread ${threadID} rate limited`, 'RATE_LIMIT');
             this.stats.blockedRequests++;
-            
+
             return {
                 allowed: false,
                 reason: 'THREAD_RATE_LIMIT_EXCEEDED',
@@ -161,7 +160,7 @@ class RateLimiter {
     checkGlobalLimit() {
         const now = Date.now();
         const key = 'global';
-        
+
         if (!this.globalLimits.has(key)) {
             this.globalLimits.set(key, {
                 requests: [],
@@ -171,7 +170,7 @@ class RateLimiter {
         }
 
         const globalLimit = this.globalLimits.get(key);
-        
+
         // Check if globally blocked
         if (globalLimit.blocked && now < globalLimit.blockExpiry) {
             this.stats.blockedRequests++;
@@ -191,10 +190,10 @@ class RateLimiter {
         if (globalLimit.requests.length >= this.config.global.maxRequests) {
             globalLimit.blocked = true;
             globalLimit.blockExpiry = now + this.config.global.blockDuration;
-            
+
             logger.warn('Global rate limit exceeded', 'RATE_LIMIT');
             this.stats.blockedRequests++;
-            
+
             return {
                 allowed: false,
                 reason: 'GLOBAL_RATE_LIMIT_EXCEEDED',
@@ -264,13 +263,13 @@ class RateLimiter {
                 limit.blocked = false;
                 limit.blockExpiry = 0;
             }
-            
+
             // Remove old requests
             const oldLength = limit.requests.length;
             limit.requests = limit.requests.filter(
                 timestamp => now - timestamp < Math.max(this.config.user.window, this.config.thread.window)
             );
-            
+
             // Remove empty entries
             if (limit.requests.length === 0 && !limit.blocked) {
                 this.limits.delete(key);
@@ -284,7 +283,7 @@ class RateLimiter {
                 limit.blocked = false;
                 limit.blockExpiry = 0;
             }
-            
+
             limit.requests = limit.requests.filter(
                 timestamp => now - timestamp < this.config.global.window
             );

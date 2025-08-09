@@ -75,10 +75,10 @@
         "enableSecurityChecks": true
     },
     "RATE_LIMITS": {
-        "userCommands": 10,
-        "threadCommands": 50,
-        "globalCommands": 1000,
-        "cooldownSeconds": 3
+        "userCommands": 5,
+        "threadCommands": 25,
+        "globalCommands": 500,
+        "cooldownSeconds": 5
     },
     "MEMORY_MANAGEMENT": {
         "maxHeapSize": 450,
